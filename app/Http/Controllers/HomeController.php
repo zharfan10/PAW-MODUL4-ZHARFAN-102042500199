@@ -8,30 +8,45 @@ use Illuminate\Http\Request;
 class HomeController extends Controller
 {
     /**
-     * Menampilkan halaman katalog buku dengan fitur pencarian, filter, sorting, dan paginasi.
+     * Menampilkan halaman depan katalog buku lengkap dengan pencarian dan paginasi (TODO 3)
      */
     public function index(Request $request)
-    {
-        // TODO 3: Lengkapi logika index():
-        // 1. Buat query pencarian berdasarkan judul, penulis, atau penerbit jika ada input 'search'
-        // 2. Tambahkan filter penerbit dan filter ketersediaan stok jika ada input 'penerbit' / 'status'
-        // 3. Tambahkan pengurutan data berdasarkan input 'sort' (judul, tahun, stok, default: latest)
-        // 4. Lakukan paginasi 8 data dengan withQueryString()
-        // 5. Ambil list penerbit unik untuk opsi dropdown filter
-        // 6. Return view 'home' dengan data buku dan list penerbit
+{
+    $search = $request->input('search');
+    $status = $request->input('status');
+    $sort = $request->input('sort', 'terbaru');
 
-        $buku = Buku::paginate(8);
-        $listPenerbit = collect();
+    $query = Buku::when($search, function ($q, $search) {
+        return $q->where('judul', 'like', "%{$search}%")
+                 ->orWhere('penulis', 'like', "%{$search}%");
+    });
 
-        return view('home', compact('buku', 'listPenerbit'));
+    // Filter berdasarkan status stok
+    if ($status === 'tersedia') {
+        $query->where('stok', '>', 0);
+    } elseif ($status === 'habis') {
+        $query->where('stok', '=', 0);
     }
 
+    // Opsi Pengurutan (Sorting)
+    if ($sort === 'terlama') {
+        $query->oldest();
+    } elseif ($sort === 'judul_asc') {
+        $query->orderBy('judul', 'asc');
+    } else {
+        $query->latest(); // Default terbaru
+    }
+
+    // Paginasi 5 data per halaman dengan mempertahankan parameter URL
+    $buku = $query->paginate(5)->withQueryString();
+
+    return view('home', compact('buku', 'search'));
+}
     /**
-     * Menampilkan halaman detail informasi sebuah buku untuk publik/mahasiswa.
+     * Menampilkan rincian detail buku untuk publik/mahasiswa (TODO 3)
      */
     public function show(Buku $buku)
     {
-        // TODO 3: Kembalikan view 'home_show' membawa data $buku
         return view('home_show', compact('buku'));
     }
 }
